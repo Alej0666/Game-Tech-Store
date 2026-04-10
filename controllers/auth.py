@@ -50,25 +50,37 @@ def registro():
             flash('El email ya está registrado.', 'danger')
             return render_template(AUTH_REGISTRO)
 
-        # Crear nuevo usuario con contraseña cifrada
-        user = User(username=username, email=email)
-        user.set_password(password)
-        
-        # Generar token de verificación
-        user.verification_token = generate_verification_token()
-        user.token_expiry = get_token_expiry()
-        user.email_verified = False
-        
-        db.session.add(user)
-        db.session.commit()
-        
-        # Enviar correo de verificación
-        if send_verification_email(user.email, user.username, user.verification_token):
-            flash('¡Registro exitoso! Te hemos enviado un correo de verificación. Por favor revisa tu bandeja de entrada.', 'success')
-        else:
-            flash('Registro exitoso, pero hubo un error al enviar el correo de verificación. Contacta al soporte.', 'warning')
-        
-        return redirect(url_for(AUTH_LOGIN))
+        try:
+            # Crear nuevo usuario con contraseña cifrada
+            user = User(username=username, email=email)
+            user.set_password(password)
+            
+            # Generar token de verificación
+            user.verification_token = generate_verification_token()
+            user.token_expiry = get_token_expiry()
+            user.email_verified = False
+            
+            db.session.add(user)
+            db.session.commit()
+            
+            # Enviar correo de verificación
+            try:
+                if send_verification_email(user.email, user.username, user.verification_token):
+                    flash('¡Registro exitoso! Te hemos enviado un correo de verificación. Por favor revisa tu bandeja de entrada.', 'success')
+                else:
+                    flash('Registro exitoso, pero hubo un error al enviar el correo de verificación. Contacta al soporte.', 'warning')
+            except Exception as email_error:
+                # Si falla el email, el usuario ya está creado, solo notificamos
+                flash('Registro exitoso, pero hubo un error al enviar el correo de verificación. Contacta al soporte.', 'warning')
+                print(f"Error enviando email: {str(email_error)}")
+            
+            return redirect(url_for(AUTH_LOGIN))
+            
+        except Exception as e:
+            db.session.rollback()
+            print(f"Error en registro: {str(e)}")
+            flash('Ocurrió un error durante el registro. Por favor intenta nuevamente.', 'danger')
+            return render_template(AUTH_REGISTRO)
     
     return render_template(AUTH_REGISTRO)
 

@@ -46,4 +46,5 @@ sentry-sdk==2.43.0
 
 # Generación de PDFs y QR
 reportlab==4.0.8
-qrcode[pil]==8.0
+
+qrcode==8.2

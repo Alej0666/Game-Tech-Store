@@ -6,11 +6,56 @@ from flask import Blueprint, jsonify
 from extensions import db
 from sqlalchemy import text, inspect
 import os
+from datetime import datetime
 
 migrate_bp = Blueprint('migrate', __name__)
 
 # Clave secreta para proteger el endpoint
 SECRET_KEY = os.environ.get('MIGRATION_SECRET', 'temp-migration-key-2024')
+
+@migrate_bp.route('/test-registro/<secret>')
+def test_registro(secret):
+    """Probar registro de usuario para diagnosticar error 500"""
+    
+    # Verificar clave secreta
+    if secret != SECRET_KEY:
+        return jsonify({'error': 'No autorizado'}), 403
+    
+    try:
+        from models.database_models import User
+        from utils.email_service import generate_verification_token, get_token_expiry
+        
+        # Intentar crear un usuario de prueba
+        test_username = f"test_user_{int(datetime.now().timestamp())}"
+        test_email = f"test_{int(datetime.now().timestamp())}@example.com"
+        
+        user = User(username=test_username, email=test_email)
+        user.set_password("Test1234")
+        user.verification_token = generate_verification_token()
+        user.token_expiry = get_token_expiry()
+        user.email_verified = False
+        
+        db.session.add(user)
+        db.session.commit()
+        
+        # Eliminar usuario de prueba
+        db.session.delete(user)
+        db.session.commit()
+        
+        return jsonify({
+            'status': 'success',
+            'message': 'Registro funciona correctamente',
+            'test_user': test_username
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        import traceback
+        return jsonify({
+            'status': 'error',
+            'message': str(e),
+            'traceback': traceback.format_exc()
+        }), 500
 
 @migrate_bp.route('/limpiar-facturas-parciales/<secret>')
 def limpiar_facturas_parciales(secret):
